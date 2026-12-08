@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mon Suivi Budget</title>
+<meta name="description" content="Suivi de budget mensuel : pointage des entrées, sorties fixes et dépenses carte bancaire, statistiques annuelles.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>Mon Suivi Budget</h1>
+        <div class="sub" id="who"></div>
+      </div>
+      <div class="tools" id="tools" hidden>
+        <span class="status" id="status" aria-live="polite"></span>
+        <button class="btn" id="exp">Sauvegarder</button>
+        <button class="btn" id="imp">Charger</button>
+        <button class="btn" id="logout">Déconnexion</button>
+        <input type="file" id="impFile" accept=".json,application/json" hidden>
+      </div>
+    </div>
+    <div class="tabs" role="tablist" id="tabs" hidden>
+      <button class="tab" role="tab" id="tabM" aria-selected="true">Pointage mensuel</button>
+      <button class="tab" role="tab" id="tabS" aria-selected="false">Statistiques annuelles</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="login" class="login" hidden>
+    <h2>Ton budget, mois par mois</h2>
+    <p>Connecte-toi avec ton compte Google. Chaque personne a son propre budget, privé : personne d'autre ne peut le voir.</p>
+    <button class="btn pri big" id="loginBtn">Se connecter avec Google</button>
+    <p class="err" id="loginErr" hidden></p>
+  </section>
+
+  <section id="loading" class="login"><p>Chargement…</p></section>
+
+  <section id="viewM" hidden>
+    <div class="bar">
+      <select id="month" aria-label="Mois affiché"></select>
+      <button class="btn warn" id="delM">Supprimer le mois</button>
+      <span class="sp"></span>
+      <button class="btn pri" id="newM">+ Créer le mois suivant</button>
+    </div>
+    <div id="monthBody"></div>
+  </section>
+
+  <section id="viewS" hidden>
+    <div class="bar"><select id="year" aria-label="Année"></select></div>
+    <div id="statBody"></div>
+  </section>
+</main>
+
+<div class="modal" id="modal" hidden><div class="box" id="mbox"></div></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
