@@ -5,10 +5,13 @@ Chaque personne se connecte avec son compte Google et ne voit que son propre bud
 
 ## Fonctionnement
 
-- **Créer le mois suivant** : reprend les lignes et les montants du dernier mois, avec les pointages décochés et les dépenses CB vidées. On ne retouche que ce qui a bougé.
+- **Créer le mois suivant** : reprend les entrées et sorties fixes avec leurs montants, ainsi que les dépenses CB marquées **↻ abonnement** (date décalée au même jour). Les pointages sont décochés, les autres dépenses CB et les retraits Casden ne sont pas repris.
 - **« avant : … »** en orange sous un montant : la valeur a changé par rapport au mois précédent.
-- **Épargne** : les lignes de catégorie « Épargne » (virements SCPI, PEA…) sont déduites du reste à vivre mais ne comptent pas comme des dépenses dans les statistiques.
-- **Sauvegarder / Charger** : export et import d'un fichier `.json` de secours.
+- **Épargne** : catégories *Épargne Casden*, *Épargne assurance vie*, *Épargne PEA*. Déduites du reste à vivre, elles ne comptent pas comme des dépenses dans les statistiques.
+- **Retrait Casden** : entrée qui arrive sur le compte courant mais n'est pas un revenu (exclue des revenus dans les statistiques).
+- **Statistiques** : vue de l'année ou d'un mois (tableau par catégorie, % des dépenses, moyenne de l'année, écart).
+- **Épargne Casden** : solde de départ modifiable, versements et retraits **pointés**, total cumulé mois par mois. L'assurance vie et le PEA ne passent pas par le Casden.
+- **Sauvegarder / Charger** : export et import d'un fichier `.json` de secours (mois + solde de départ Casden).
 
 ## Architecture
 
@@ -16,7 +19,8 @@ Chaque personne se connecte avec son compte Google et ne voit que son propre bud
 Navigateur ──► GitHub Pages (index.html, style.css, app.js — code seul, aucune donnée)
      │
      ├──► Firebase Auth : connexion Google
-     └──► Firestore : users/{uid}/months/{AAAA-MM} = { lines: [...] }
+     └──► Firestore : users/{uid} = { casden: { start, from } }
+                      users/{uid}/months/{AAAA-MM} = { lines: [...] }
                       règle : chacun ne lit et n'écrit que son dossier (firestore.rules)
 ```
 
@@ -27,7 +31,8 @@ Navigateur ──► GitHub Pages (index.html, style.css, app.js — code seul, 
 | `app.js` | Logique, connexion Firebase, enregistrement |
 | `firestore.rules` | Copie des règles de sécurité publiées dans la console Firebase |
 
-Une ligne du budget : `{ id, type: "in" | "fix" | "cb", label, cat, amt, ok, date? }`.
+Une ligne du budget : `{ id, type: "in" | "fix" | "cb", label, cat, amt, ok, date?, rec? }` (`rec` = abonnement CB repris chaque mois).
+L'ancienne catégorie « Épargne » est convertie automatiquement au chargement (assurance vie / Vie Plus → *Épargne assurance vie*, le reste → *Épargne Casden*).
 
 ## Exploitation
 

@@ -28,7 +28,8 @@
     </div>
     <div class="tabs" role="tablist" id="tabs" hidden>
       <button class="tab" role="tab" id="tabM" aria-selected="true">Pointage mensuel</button>
-      <button class="tab" role="tab" id="tabS" aria-selected="false">Statistiques annuelles</button>
+      <button class="tab" role="tab" id="tabS" aria-selected="false">Statistiques</button>
+      <button class="tab" role="tab" id="tabC" aria-selected="false">Épargne Casden</button>
     </div>
   </div>
 </header>
@@ -54,8 +55,12 @@
   </section>
 
   <section id="viewS" hidden>
-    <div class="bar"><select id="year" aria-label="Année"></select></div>
+    <div class="bar"><select id="year" aria-label="Année"></select><select id="period" aria-label="Période"></select></div>
     <div id="statBody"></div>
+  </section>
+
+  <section id="viewC" hidden>
+    <div id="casdenBody"></div>
   </section>
 </main>
 

@@ -23,8 +23,8 @@ header{background:var(--sky);color:#10223a;padding:18px 0 22px}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 header .btn{background:#ffffffd9;border-color:#10223a22;color:#10223a}
 .status{font-size:13px;padding:0 6px}
-.tabs{display:flex;gap:6px;margin-top:16px}
-.tab{min-height:44px;padding:0 18px;border-radius:10px 10px 0 0;border:0;background:#ffffff55;color:#10223a;cursor:pointer;font-weight:600}
+.tabs{display:flex;gap:6px;margin-top:16px;overflow-x:auto}
+.tab{flex:none;white-space:nowrap;min-height:44px;padding:0 18px;border-radius:10px 10px 0 0;border:0;background:#ffffff55;color:#10223a;cursor:pointer;font-weight:600}
 .tab[aria-selected=true]{background:var(--bg);color:var(--ink)}
 
 /* Connexion */
@@ -69,7 +69,11 @@ td input:focus,td select:focus{border-color:var(--sky);background:var(--bg)}
 td .amt{text-align:right;font-variant-numeric:tabular-nums}
 td.c{width:44px;text-align:center}
 td.c input{width:22px;height:22px;accent-color:var(--in);cursor:pointer}
-td.cat{width:150px}td.am{width:140px}td.dt{width:160px}td.x{width:44px}
+td.cat{width:210px}td.am{width:140px}td.dt{width:160px}td.x{width:44px}td.rc{width:44px;text-align:center}
+.rec{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:8px;cursor:pointer;color:var(--mute);font-size:18px}
+.rec input{position:absolute;opacity:0;width:1px;height:1px}
+.rec:has(input:checked){background:var(--sky);color:#10223a;font-weight:600}
+.rec:has(input:focus-visible){outline:3px solid var(--or);outline-offset:2px}
 @media(min-width:601px){td.lb{min-width:200px}}
 .del{width:36px;height:36px;border:0;background:none;color:var(--mute);font-size:20px;cursor:pointer;border-radius:8px}
 .del:hover{color:var(--out);background:var(--bg)}
@@ -78,7 +82,8 @@ td.cat{width:150px}td.am{width:140px}td.dt{width:160px}td.x{width:44px}
 @media(max-width:600px){
   .rows thead{display:none}
   .rows tr{display:grid;grid-template-columns:44px minmax(0,1fr) 120px;grid-template-areas:"c l d" "c k a";border-bottom:1px solid var(--line);padding:4px 0}
-  .rows.cb tr{grid-template-areas:"c l d" "c t t" "c k a"}
+  .rows.cb tr{grid-template-areas:"c l d" "c t r" "c k a"}
+  .rows td.rc{grid-area:r;justify-self:end}
   .rows td{border:0;padding:2px;width:auto!important}
   .rows td.c{grid-area:c}.rows td.lb{grid-area:l}.rows td.cat{grid-area:k}.rows td.am{grid-area:a}.rows td.dt{grid-area:t}.rows td.x{grid-area:d;justify-self:end}
   .rows td.none{grid-column:1/-1}
@@ -97,6 +102,16 @@ td.cat{width:150px}td.am{width:140px}td.dt{width:160px}td.x{width:44px}
 .mt td,.mt th{padding:8px 6px;white-space:nowrap}
 .pos{color:var(--in)}.neg{color:var(--out)}
 .note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.mute{color:var(--mute)}
+tr.tot td{font-weight:600;border-top:2px solid var(--line)}
+.bar select+select{font-weight:500}
+
+/* Épargne Casden */
+.cform{display:flex;flex-wrap:wrap;gap:12px 20px}
+.cform label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.cform input,.cform select{min-height:44px;font-size:17px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;width:220px;max-width:100%}
+.cform input{text-align:right;font-variant-numeric:tabular-nums}
+.pend{display:block;font-size:12px;color:var(--or)}
 
 /* Fenêtres */
 .modal{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:9}
