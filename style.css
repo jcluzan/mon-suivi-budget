@@ -119,3 +119,10 @@ tr.tot td{font-weight:600;border-top:2px solid var(--line)}
 .box h3{font-size:20px;margin-bottom:10px}
 .box p{margin:0 0 14px;color:var(--mute)}
 .box .act{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+
+/* Report du mois précédent */
+.report{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--sky);border-radius:14px;padding:12px 16px;margin-bottom:12px}
+.report b{font:600 22px Outfit,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.report input{min-height:44px;width:180px;max-width:100%;font-size:18px;text-align:right;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;font-variant-numeric:tabular-nums}
+.report .note{margin:0;flex-basis:100%}
+.kpi .v.neg{color:var(--out)}

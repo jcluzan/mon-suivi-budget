@@ -6,12 +6,13 @@ Chaque personne se connecte avec son compte Google et ne voit que son propre bud
 ## Fonctionnement
 
 - **Créer le mois suivant** : reprend les entrées et sorties fixes avec leurs montants, ainsi que les dépenses CB marquées **↻ abonnement** (date décalée au même jour). Les pointages sont décochés, les autres dépenses CB et les retraits Casden ne sont pas repris.
+- **Report** : chaque mois démarre avec le solde de fin du mois précédent (calculé automatiquement). Le solde de départ du compte courant se saisit une seule fois, sur le premier mois. « Solde réel pointé » = report + lignes cochées, à comparer avec le relevé bancaire.
 - **« avant : … »** en orange sous un montant : la valeur a changé par rapport au mois précédent.
 - **Épargne** : catégories *Épargne Casden*, *Épargne assurance vie*, *Épargne PEA*. Déduites du reste à vivre, elles ne comptent pas comme des dépenses dans les statistiques.
 - **Retrait Casden** : entrée qui arrive sur le compte courant mais n'est pas un revenu (exclue des revenus dans les statistiques).
-- **Statistiques** : vue de l'année ou d'un mois (tableau par catégorie, % des dépenses, moyenne de l'année, écart).
+- **Statistiques** : résultat de l'année (positif ou négatif) et évolution du compte ; vue de l'année ou d'un mois (tableau par catégorie, % des dépenses, moyenne de l'année, écart).
 - **Épargne Casden** : solde de départ modifiable, versements et retraits **pointés**, total cumulé mois par mois. L'assurance vie et le PEA ne passent pas par le Casden.
-- **Sauvegarder / Charger** : export et import d'un fichier `.json` de secours (mois + solde de départ Casden).
+- **Sauvegarder / Charger** : export et import d'un fichier `.json` de secours (mois, solde de départ du compte courant et du Casden).
 
 ## Architecture
 
@@ -19,7 +20,7 @@ Chaque personne se connecte avec son compte Google et ne voit que son propre bud
 Navigateur ──► GitHub Pages (index.html, style.css, app.js — code seul, aucune donnée)
      │
      ├──► Firebase Auth : connexion Google
-     └──► Firestore : users/{uid} = { casden: { start, from } }
+     └──► Firestore : users/{uid} = { courant: { start }, casden: { start, from } }
                       users/{uid}/months/{AAAA-MM} = { lines: [...] }
                       règle : chacun ne lit et n'écrit que son dossier (firestore.rules)
 ```

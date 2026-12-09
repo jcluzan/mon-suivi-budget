@@ -61,7 +61,7 @@ function migrateLines(lines) {
 
 // ---------- État ----------
 let user = null;
-let S = { months: {}, casden: null };
+let S = { months: {}, casden: null, courant: null };
 const ui = { month: null, tab: 'M', year: null, period: 'all' };
 const keys = () => Object.keys(S.months).sort();
 const M = () => S.months[ui.month];
@@ -83,6 +83,11 @@ function persist(k) {
   setStatus('Enregistrement…');
   timers[k] = setTimeout(() => { timers[k] = null; track(setDoc(monthRef(k), { lines: S.months[k].lines, updatedAt: Date.now() })); }, 400);
 }
+function persistCourant() {
+  clearTimeout(timers.__courant);
+  setStatus('Enregistrement…');
+  timers.__courant = setTimeout(() => { timers.__courant = null; track(setDoc(userRef(), { courant: S.courant }, { merge: true })); }, 400);
+}
 function persistCasden() {
   clearTimeout(timers.__casden);
   setStatus('Enregistrement…');
@@ -93,7 +98,8 @@ window.addEventListener('beforeunload', e => { if (pending || Object.values(time
 
 async function loadAll() {
   const [snap, u] = await Promise.all([getDocs(collection(db, 'users', user.uid, 'months')), getDoc(userRef())]);
-  S = { months: {}, casden: (u.exists() && u.data().casden) || null };
+  const ud = u.exists() ? u.data() : {};
+  S = { months: {}, casden: ud.casden || null, courant: ud.courant || null };
   const toSave = [];
   snap.forEach(d => {
     if (!validKey(d.id)) return;
@@ -145,6 +151,22 @@ function sums(m) {
   return r;
 }
 
+// Report d'un mois sur l'autre (compte courant)
+//   report = solde au début du mois ; end = solde prévu en fin de mois (toutes les lignes passées)
+//   Le premier mois part du solde saisi par l'utilisateur.
+const sfmt = v => (v > 0.004 ? '+' : '') + fmt(v);
+function balances() {
+  const B = {}; let prev = null;
+  for (const k of keys()) {
+    const s = sums(S.months[k]);
+    const report = prev === null ? ((S.courant && S.courant.start) || 0) : prev;
+    const res = s.in - s.fix - s.cb;
+    B[k] = { report, res, end: report + res };
+    prev = B[k].end;
+  }
+  return B;
+}
+
 // ---------- Affichage : pointage ----------
 function rowHTML(l, prev) {
   const p = prev ? prev.lines.find(x => x.type === l.type && x.label === l.label && (l.type !== 'cb' || (l.rec && x.rec))) : null;
@@ -185,25 +207,29 @@ function renderMonth() {
       <button class="btn pri" data-first>Créer ce mois</button></div></div>`;
     return;
   }
-  const s = sums(M());
-  $('#monthBody').innerHTML = `<div class="kpis">
+  const s = sums(M()), b = balances()[ui.month], first = ui.month === ks[0];
+  const prevName = first ? '' : mLabel(ks[ks.indexOf(ui.month) - 1]).split(' ')[0].toLowerCase();
+  const reportHTML = first
+    ? `<div class="report"><label for="cStart0">Solde du compte courant au début de ${mLabel(ui.month).toLowerCase()}</label><input type="text" inputmode="decimal" id="cStart0" value="${num(b.report)}"><span class="note">À saisir une seule fois : les mois suivants reprennent automatiquement le solde de fin du mois précédent.</span></div>`
+    : `<div class="report"><span>Report de ${prevName}</span><b class="${b.report < 0 ? 'neg' : 'pos'}">${sfmt(b.report)}</b><span class="note">Solde de fin de ${prevName}, calculé automatiquement</span></div>`;
+  $('#monthBody').innerHTML = reportHTML + `<div class="kpis">
    <div class="kpi"><div class="l">Entrées prévues</div><div class="v" style="color:var(--in)">${fmt(s.in)}</div><div class="s">Dont ${fmt(s.inOk)} encaissés${s.ret ? ` · ${fmt(s.ret)} repris du Casden` : ''}</div></div>
    <div class="kpi"><div class="l">Sorties prévues (fixes + CB)</div><div class="v" style="color:var(--out)">${fmt(s.fix + s.cb)}</div><div class="s">Dont ${fmt(s.outOk)} débités · ${fmt(s.ep)} d'épargne</div></div>
-   <div class="kpi"><div class="l">Solde réel pointé</div><div class="v">${fmt(s.inOk - s.outOk)}</div><div class="s">Entrées cochées − sorties cochées</div></div>
-   <div class="kpi main"><div class="l">Reste à vivre fin de mois</div><div class="v">${fmt(s.in - s.fix - s.cb)}</div><div class="s">Une fois tout passé, épargne déduite</div></div></div>
+   <div class="kpi"><div class="l">Solde réel pointé</div><div class="v${b.report + s.inOk - s.outOk < 0 ? ' neg' : ''}">${fmt(b.report + s.inOk - s.outOk)}</div><div class="s">Report + lignes cochées · à comparer avec ta banque</div></div>
+   <div class="kpi main"><div class="l">Reste à vivre fin de mois</div><div class="v">${fmt(b.end)}</div><div class="s">Résultat du mois seul : ${sfmt(b.res)}</div></div></div>
    <div class="grid2 one">${section('in', 'Entrées d\'argent', 'Ajouter une entrée')}${section('fix', 'Sorties fixes (hors CB)', 'Ajouter une sortie')}</div>
    ${section('cb', 'Dépenses carte bancaire & variables', 'Ajouter une dépense CB')}`;
 }
 
 // ---------- Affichage : statistiques ----------
-function kpisHTML(label, T, n) {
+function kpisHTML(label, T, n, from, to) {
   const taux = T.rev ? Math.round(T.ep / T.rev * 100) : 0;
   const perMonth = n > 1 ? ` · ${fmt(T.rev / n)} / mois` : '';
   return `<div class="kpis">
    <div class="kpi"><div class="l">Revenus ${label}</div><div class="v" style="color:var(--in)">${fmt(T.rev)}</div><div class="s">${n > 1 ? n + ' mois saisis' + perMonth : 'Hors retraits Casden'}</div></div>
    <div class="kpi"><div class="l">Dépenses ${label}</div><div class="v" style="color:var(--out)">${fmt(T.dep)}</div><div class="s">${n > 1 ? fmt(T.dep / n) + ' / mois en moyenne' : 'Hors épargne'}</div></div>
    <div class="kpi"><div class="l">Épargne ${label}</div><div class="v" style="color:var(--ep)">${fmt(T.ep)}</div><div class="s">${taux} % des revenus${T.ret ? ` · ${fmt(T.ret)} repris sur l'épargne` : ''}</div></div>
-   <div class="kpi main"><div class="l">Reste après dépenses et épargne</div><div class="v">${fmt(T.rev + T.ret - T.dep - T.ep)}</div><div class="s">${n > 1 ? 'Cumul sur l\'année' : 'Sur le mois'}${T.ret ? ', retraits Casden compris' : ''}</div></div></div>`;
+   <div class="kpi main"><div class="l">Résultat ${n > 1 ? 'de l\'année' : 'du mois'}</div><div class="v">${sfmt(T.rev + T.ret - T.dep - T.ep)}</div><div class="s">Compte : ${fmt(from)} → ${fmt(to)}</div></div></div>`;
 }
 function renderStats() {
   const ys = [...new Set(keys().map(k => k.slice(0, 4)))].sort().reverse();
@@ -217,7 +243,7 @@ function renderStats() {
 
   const T = { rev: 0, ret: 0, dep: 0, ep: 0, cats: {} };
   const rows = ms.map(k => { const s = sums(S.months[k]); T.rev += s.rev; T.ret += s.ret; T.dep += s.dep; T.ep += s.ep; for (const c in s.cats) T.cats[c] = (T.cats[c] || 0) + s.cats[c]; return [k, s]; });
-  const n = ms.length;
+  const n = ms.length, B = balances();
 
   // --- Vue d'un mois ---
   if (ui.period !== 'all') {
@@ -227,7 +253,7 @@ function renderStats() {
       .map(c => [c, s.cats[c] || 0, (T.cats[c] || 0) / n]).filter(([, v, a]) => v || a).sort((a, b) => b[1] - a[1] || b[2] - a[2]);
     const avgTot = T.dep / n;
     const ecart = (v, a) => { const d = v - a; return Math.abs(d) < 0.5 ? '<span class="mute">=</span>' : `<span class="${d > 0 ? 'neg' : 'pos'}">${d > 0 ? '+' : '−'}${fmt(Math.abs(d))}</span>`; };
-    $('#statBody').innerHTML = kpisHTML(name, s, 1) + `
+    $('#statBody').innerHTML = kpisHTML(name, s, 1, B[ui.period].report, B[ui.period].end) + `
     <div class="card scroll"><h2>Où part l'argent en ${name}</h2>
     <table class="mt"><thead><tr><th>Catégorie</th><th class="num">${mLabel(ui.period).split(' ')[0]}</th><th class="num">% des dépenses</th><th class="num">Moyenne ${ui.year}</th><th class="num">Écart</th></tr></thead><tbody>
     ${cats.map(([c, v, a]) => `<tr><td>${esc(c)}</td><td class="num">${fmt(v)}</td><td class="num">${s.dep ? Math.round(v / s.dep * 100) : 0} %</td><td class="num mute">${fmt(a)}</td><td class="num">${ecart(v, a)}</td></tr>`).join('') || '<tr><td colspan="5" class="mute">Aucune dépense ce mois-ci.</td></tr>'}
@@ -240,14 +266,15 @@ function renderStats() {
   const max = Math.max(1, ...rows.map(([, s]) => Math.max(s.rev, s.dep, s.ep)));
   const cats = Object.entries(T.cats).filter(([, v]) => v).sort((a, b) => b[1] - a[1]);
   const cmax = Math.max(1, ...cats.map(c => c[1]));
-  $('#statBody').innerHTML = kpisHTML(ui.year, T, n) + `
+  $('#statBody').innerHTML = kpisHTML(ui.year, T, n, B[ms[0]].report, B[ms[ms.length - 1]].end) + `
   <div class="grid2">
    <div class="card"><h2>Où part l'argent</h2>${cats.map(([c, v]) => `<div class="srow"><span>${esc(c)}</span><div class="track"><div class="fill out" style="width:${v / cmax * 100}%"></div></div><span class="num">${fmt(v)}</span></div>`).join('') || '<p class="note">Aucune dépense saisie.</p>'}<p class="note">Hors épargne (Casden, assurance vie, PEA).</p></div>
    <div class="card"><h2>Mois par mois</h2><div class="legend"><span><i style="background:var(--in)"></i>Revenus</span><span><i style="background:var(--out)"></i>Dépenses</span><span><i style="background:var(--ep)"></i>Épargne</span></div>
    ${rows.map(([k, s]) => `<div class="mrow"><span>${MOIS[+k.slice(5) - 1].slice(0, 4)}.</span><div class="b"><div class="track"><div class="fill in" style="width:${s.rev / max * 100}%"></div></div><div class="track"><div class="fill out" style="width:${s.dep / max * 100}%"></div></div><div class="track"><div class="fill ep" style="width:${s.ep / max * 100}%"></div></div></div></div>`).join('')}</div></div>
-  <div class="card scroll"><h2>Détail</h2><table class="mt"><thead><tr><th>Mois</th><th class="num">Revenus</th><th class="num">Dépenses</th><th class="num">Épargne</th><th class="num">Retraits Casden</th><th class="num">Solde</th></tr></thead><tbody>
-  ${rows.map(([k, s]) => { const so = s.rev + s.ret - s.dep - s.ep; return `<tr><td>${mLabel(k)}</td><td class="num">${fmt(s.rev)}</td><td class="num">${fmt(s.dep)}</td><td class="num">${fmt(s.ep)}</td><td class="num">${s.ret ? fmt(s.ret) : '<span class="mute">—</span>'}</td><td class="num ${so < 0 ? 'neg' : 'pos'}">${fmt(so)}</td></tr>`; }).join('')}
-  <tr class="tot"><td>Total</td><td class="num">${fmt(T.rev)}</td><td class="num">${fmt(T.dep)}</td><td class="num">${fmt(T.ep)}</td><td class="num">${fmt(T.ret)}</td><td class="num">${fmt(T.rev + T.ret - T.dep - T.ep)}</td></tr></tbody></table></div>`;
+  <div class="card scroll"><h2>Détail</h2><table class="mt"><thead><tr><th>Mois</th><th class="num">Revenus</th><th class="num">Dépenses</th><th class="num">Épargne</th><th class="num">Retraits Casden</th><th class="num">Résultat</th><th class="num">Fin de mois</th></tr></thead><tbody>
+  ${rows.map(([k, s]) => { const so = s.rev + s.ret - s.dep - s.ep; return `<tr><td>${mLabel(k)}</td><td class="num">${fmt(s.rev)}</td><td class="num">${fmt(s.dep)}</td><td class="num">${fmt(s.ep)}</td><td class="num">${s.ret ? fmt(s.ret) : '<span class="mute">—</span>'}</td><td class="num ${so < 0 ? 'neg' : 'pos'}">${sfmt(so)}</td><td class="num">${fmt(B[k].end)}</td></tr>`; }).join('')}
+  <tr class="tot"><td>Total</td><td class="num">${fmt(T.rev)}</td><td class="num">${fmt(T.dep)}</td><td class="num">${fmt(T.ep)}</td><td class="num">${fmt(T.ret)}</td><td class="num">${sfmt(T.rev + T.ret - T.dep - T.ep)}</td><td class="num">${fmt(B[ms[ms.length - 1]].end)}</td></tr></tbody></table>
+  <p class="note">Résultat = revenus + retraits Casden − dépenses − épargne du mois. Fin de mois = solde du compte courant une fois tout passé, report compris.</p></div>`;
 }
 
 // ---------- Affichage : épargne Casden ----------
@@ -290,6 +317,7 @@ function renderCasden() {
   </div>`;
 }
 document.addEventListener('change', e => {
+  if (e.target.id === 'cStart0') { S.courant = { start: parse(e.target.value) }; persistCourant(); render(); return; }
   if (e.target.id === 'cStart' || e.target.id === 'cFrom') {
     S.casden = { start: parse($('#cStart').value), from: $('#cFrom').value };
     persistCasden(); render();
@@ -332,7 +360,7 @@ document.addEventListener('change', e => {
   persist(ui.month);
   rerenderKeepFocus();
 });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('td input[type=text], #cStart')) e.target.blur(); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('td input[type=text], #cStart, #cStart0')) e.target.blur(); });
 document.addEventListener('click', e => {
   const t = e.target;
   if (t.closest('.del')) {
@@ -368,7 +396,7 @@ $('#delM').onclick = () => modal(`<h3>Supprimer ${mLabel(ui.month).toLowerCase()
 
 // ---------- Sauvegarde / chargement JSON ----------
 $('#exp').onclick = () => {
-  const data = JSON.stringify({ app: 'mon-suivi-budget', v: 3, exportedAt: new Date().toISOString(), casden: S.casden, months: S.months }, null, 1);
+  const data = JSON.stringify({ app: 'mon-suivi-budget', v: 4, exportedAt: new Date().toISOString(), courant: S.courant, casden: S.casden, months: S.months }, null, 1);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
   a.download = 'budget-' + new Date().toLocaleDateString('fr-CA') + '.json';
@@ -379,7 +407,7 @@ $('#imp').onclick = () => $('#impFile').click();
 $('#impFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
-  let months, casden = null;
+  let months, casden = null, courant = null;
   try {
     const d = JSON.parse(await f.text());
     if (d.months) months = d.months;
@@ -387,6 +415,7 @@ $('#impFile').onchange = async e => {
     if (!months || typeof months !== 'object') throw 0;
     months = Object.fromEntries(Object.entries(months).filter(([k, v]) => validKey(k) && v && Array.isArray(v.lines)));
     for (const v of Object.values(months)) migrateLines(v.lines);
+    if (d.courant) courant = { start: parse(d.courant.start) };
     if (d.casden && validKey(d.casden.from)) casden = { start: parse(d.casden.start), from: d.casden.from };
   } catch (err) {
     modal(`<h3>Fichier non reconnu</h3><p>Ce fichier n'est pas une sauvegarde de Mon Suivi Budget.</p><div class="act"><button class="btn pri" data-close>OK</button></div>`);
@@ -399,6 +428,7 @@ $('#impFile').onchange = async e => {
       const b = writeBatch(db);
       for (const [k, v] of Object.entries(months)) { S.months[k] = { lines: v.lines }; b.set(monthRef(k), { lines: v.lines, updatedAt: Date.now() }); }
       if (casden) { S.casden = casden; b.set(userRef(), { casden }, { merge: true }); }
+      if (courant) { S.courant = courant; b.set(userRef(), { courant }, { merge: true }); }
       track(b.commit());
       ui.month = null; render();
     };
@@ -428,7 +458,7 @@ function show(state) {
 }
 onAuthStateChanged(auth, async u => {
   user = u;
-  if (!u) { S = { months: {}, casden: null }; $('#who').textContent = ''; show('login'); return; }
+  if (!u) { S = { months: {}, casden: null, courant: null }; $('#who').textContent = ''; show('login'); return; }
   show('loading');
   $('#who').textContent = 'Budget de ' + (u.displayName || u.email);
   try { await loadAll(); if (!pending) setStatus('Enregistré ✓'); }
