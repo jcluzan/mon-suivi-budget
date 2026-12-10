@@ -22,7 +22,7 @@ catch (e) { db = initializeFirestore(app, {}); }
 
 // ---------- Paramètres ----------
 const EP_CASDEN = 'Épargne Casden', EP_AV = 'Épargne assurance vie', EP_PEA = 'Épargne PEA', RET_CASDEN = 'Retrait Casden';
-const CATS = ['Revenus', RET_CASDEN, 'Logement','Énergie','Télécom','Assurances','Banque','Enfants', EP_CASDEN, EP_AV, EP_PEA, 'Courses','Carburant','Santé','Transport','Loisirs','Maison','Cadeaux','Imprévus','Autre'];
+const CATS = ['Revenus', RET_CASDEN, 'Logement','Énergie','Télécom','Assurances','Banque','Enfants', EP_CASDEN, EP_AV, EP_PEA, 'Courses','Carburant','Santé','Transport','Loisirs',"Jeux d'argent",'Maison','Cadeaux','Imprévus','Autre'];
 // Lignes proposées au tout premier mois (modifiables ensuite)
 const TEMPLATE = [
   ['in','Salaire','Revenus'],['in','SCPI','Revenus'],['in','Contribution facture Cécile','Revenus'],
