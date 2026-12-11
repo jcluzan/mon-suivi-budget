@@ -21,8 +21,8 @@ try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabMana
 catch (e) { db = initializeFirestore(app, {}); }
 
 // ---------- Paramètres ----------
-const EP_CASDEN = 'Épargne Casden', EP_AV = 'Épargne assurance vie', EP_PEA = 'Épargne PEA', RET_CASDEN = 'Retrait Casden';
-const CATS = ['Revenus', RET_CASDEN, 'Logement','Énergie','Télécom','Assurances','Banque','Enfants', EP_CASDEN, EP_AV, EP_PEA, 'Courses','Carburant','Santé','Transport','Loisirs',"Jeux d'argent",'Maison','Cadeaux','Imprévus','Autre'];
+const EP_CASDEN = 'Épargne Casden', EP_AV = 'Épargne assurance vie', EP_PEA = 'Épargne PEA', EP_REV = 'Épargne Revolut', RET_CASDEN = 'Retrait Casden';
+const CATS = ['Revenus', RET_CASDEN, 'Logement','Énergie','Télécom','Assurances','Banque','Enfants', EP_CASDEN, EP_AV, EP_PEA, EP_REV, 'Courses','Carburant','Santé','Transport','Loisirs',"Jeux d'argent",'Maison','Cadeaux','Imprévus','Autre'];
 // Lignes proposées au tout premier mois (modifiables ensuite)
 const TEMPLATE = [
   ['in','Salaire','Revenus'],['in','SCPI','Revenus'],['in','Contribution facture Cécile','Revenus'],
@@ -140,13 +140,13 @@ function createNext(startKey) {
 //   rev  : revenus = entrées hors retraits Casden ; ret : retraits Casden
 //   ep   : épargne (toutes destinations) ; dep : dépenses hors épargne
 function sums(m) {
-  const r = { in: 0, inOk: 0, rev: 0, ret: 0, fix: 0, cb: 0, outOk: 0, ep: 0, dep: 0, cats: {} };
+  const r = { in: 0, inOk: 0, rev: 0, ret: 0, fix: 0, cb: 0, outOk: 0, ep: 0, dep: 0, cats: {}, epCats: {} };
   if (!m) return r;
   for (const l of m.lines) {
     const a = l.amt || 0;
     if (l.type === 'in') { r.in += a; if (l.ok) r.inOk += a; if (isRet(l)) r.ret += a; else r.rev += a; continue; }
     r[l.type] += a; if (l.ok) r.outOk += a;
-    if (isEp(l)) r.ep += a; else { r.dep += a; r.cats[l.cat] = (r.cats[l.cat] || 0) + a; }
+    if (isEp(l)) { r.ep += a; r.epCats[l.cat] = (r.epCats[l.cat] || 0) + a; } else { r.dep += a; r.cats[l.cat] = (r.cats[l.cat] || 0) + a; }
   }
   return r;
 }
@@ -222,6 +222,14 @@ function renderMonth() {
 }
 
 // ---------- Affichage : statistiques ----------
+// Épargne ventilée par destination (Casden, assurance vie, PEA, Revolut…)
+function epargneHTML(title, epCats, total, n) {
+  const rows = Object.entries(epCats).filter(([, v]) => v).sort((a, b) => b[1] - a[1]);
+  return `<div class="card scroll"><h2>${title}</h2><table class="mt"><thead><tr><th>Destination</th><th class="num">Montant</th>${n > 1 ? '<th class="num">Par mois</th>' : ''}<th class="num">% de l'épargne</th></tr></thead><tbody>
+  ${rows.map(([c, v]) => `<tr><td>${esc(c.replace(/^Épargne /, '').replace(/^./, x => x.toUpperCase()))}</td><td class="num">${fmt(v)}</td>${n > 1 ? `<td class="num mute">${fmt(v / n)}</td>` : ''}<td class="num">${total ? Math.round(v / total * 100) : 0} %</td></tr>`).join('') || `<tr><td colspan="4" class="mute">Aucune épargne saisie.</td></tr>`}
+  <tr class="tot"><td>Total épargné</td><td class="num">${fmt(total)}</td>${n > 1 ? `<td class="num">${fmt(total / n)}</td>` : ''}<td class="num">100 %</td></tr></tbody></table></div>`;
+}
+
 function kpisHTML(label, T, n, from, to) {
   const taux = T.rev ? Math.round(T.ep / T.rev * 100) : 0;
   const perMonth = n > 1 ? ` · ${fmt(T.rev / n)} / mois` : '';
@@ -241,8 +249,8 @@ function renderStats() {
   $('#year').innerHTML = ys.map(y => `<option${y === ui.year ? ' selected' : ''}>${y}</option>`).join('');
   $('#period').innerHTML = `<option value="all">Toute l'année</option>` + ms.map(k => `<option value="${k}"${k === ui.period ? ' selected' : ''}>${mLabel(k).split(' ')[0]}</option>`).join('');
 
-  const T = { rev: 0, ret: 0, dep: 0, ep: 0, cats: {} };
-  const rows = ms.map(k => { const s = sums(S.months[k]); T.rev += s.rev; T.ret += s.ret; T.dep += s.dep; T.ep += s.ep; for (const c in s.cats) T.cats[c] = (T.cats[c] || 0) + s.cats[c]; return [k, s]; });
+  const T = { rev: 0, ret: 0, dep: 0, ep: 0, cats: {}, epCats: {} };
+  const rows = ms.map(k => { const s = sums(S.months[k]); T.rev += s.rev; T.ret += s.ret; T.dep += s.dep; T.ep += s.ep; for (const c in s.cats) T.cats[c] = (T.cats[c] || 0) + s.cats[c]; for (const c in s.epCats) T.epCats[c] = (T.epCats[c] || 0) + s.epCats[c]; return [k, s]; });
   const n = ms.length, B = balances();
 
   // --- Vue d'un mois ---
@@ -258,7 +266,7 @@ function renderStats() {
     <table class="mt"><thead><tr><th>Catégorie</th><th class="num">${mLabel(ui.period).split(' ')[0]}</th><th class="num">% des dépenses</th><th class="num">Moyenne ${ui.year}</th><th class="num">Écart</th></tr></thead><tbody>
     ${cats.map(([c, v, a]) => `<tr><td>${esc(c)}</td><td class="num">${fmt(v)}</td><td class="num">${s.dep ? Math.round(v / s.dep * 100) : 0} %</td><td class="num mute">${fmt(a)}</td><td class="num">${ecart(v, a)}</td></tr>`).join('') || '<tr><td colspan="5" class="mute">Aucune dépense ce mois-ci.</td></tr>'}
     <tr class="tot"><td>Total dépenses</td><td class="num">${fmt(s.dep)}</td><td class="num">100 %</td><td class="num">${fmt(avgTot)}</td><td class="num">${ecart(s.dep, avgTot)}</td></tr></tbody></table>
-    <p class="note">Écart : en rouge, tu as dépensé plus que ta moyenne ${ui.year} dans cette catégorie ; en vert, moins. Épargne non comprise.</p></div>`;
+    <p class="note">Écart : en rouge, tu as dépensé plus que ta moyenne ${ui.year} dans cette catégorie ; en vert, moins. Épargne non comprise.</p></div>` + epargneHTML(`Où va l'épargne en ${name}`, s.epCats, s.ep, 1);
     return;
   }
 
@@ -268,9 +276,10 @@ function renderStats() {
   const cmax = Math.max(1, ...cats.map(c => c[1]));
   $('#statBody').innerHTML = kpisHTML(ui.year, T, n, B[ms[0]].report, B[ms[ms.length - 1]].end) + `
   <div class="grid2">
-   <div class="card"><h2>Où part l'argent</h2>${cats.map(([c, v]) => `<div class="srow"><span>${esc(c)}</span><div class="track"><div class="fill out" style="width:${v / cmax * 100}%"></div></div><span class="num">${fmt(v)}</span></div>`).join('') || '<p class="note">Aucune dépense saisie.</p>'}<p class="note">Hors épargne (Casden, assurance vie, PEA).</p></div>
+   <div class="card"><h2>Où part l'argent</h2>${cats.map(([c, v]) => `<div class="srow"><span>${esc(c)}</span><div class="track"><div class="fill out" style="width:${v / cmax * 100}%"></div></div><span class="num">${fmt(v)}</span></div>`).join('') || '<p class="note">Aucune dépense saisie.</p>'}<p class="note">Hors épargne (Casden, assurance vie, PEA, Revolut).</p></div>
    <div class="card"><h2>Mois par mois</h2><div class="legend"><span><i style="background:var(--in)"></i>Revenus</span><span><i style="background:var(--out)"></i>Dépenses</span><span><i style="background:var(--ep)"></i>Épargne</span></div>
    ${rows.map(([k, s]) => `<div class="mrow"><span>${MOIS[+k.slice(5) - 1].slice(0, 4)}.</span><div class="b"><div class="track"><div class="fill in" style="width:${s.rev / max * 100}%"></div></div><div class="track"><div class="fill out" style="width:${s.dep / max * 100}%"></div></div><div class="track"><div class="fill ep" style="width:${s.ep / max * 100}%"></div></div></div></div>`).join('')}</div></div>
+  ${epargneHTML(`Où va l'épargne en ${ui.year}`, T.epCats, T.ep, n)}
   <div class="card scroll"><h2>Détail</h2><table class="mt"><thead><tr><th>Mois</th><th class="num">Revenus</th><th class="num">Dépenses</th><th class="num">Épargne</th><th class="num">Retraits Casden</th><th class="num">Résultat</th><th class="num">Fin de mois</th></tr></thead><tbody>
   ${rows.map(([k, s]) => { const so = s.rev + s.ret - s.dep - s.ep; return `<tr><td>${mLabel(k)}</td><td class="num">${fmt(s.rev)}</td><td class="num">${fmt(s.dep)}</td><td class="num">${fmt(s.ep)}</td><td class="num">${s.ret ? fmt(s.ret) : '<span class="mute">—</span>'}</td><td class="num ${so < 0 ? 'neg' : 'pos'}">${sfmt(so)}</td><td class="num">${fmt(B[k].end)}</td></tr>`; }).join('')}
   <tr class="tot"><td>Total</td><td class="num">${fmt(T.rev)}</td><td class="num">${fmt(T.dep)}</td><td class="num">${fmt(T.ep)}</td><td class="num">${fmt(T.ret)}</td><td class="num">${sfmt(T.rev + T.ret - T.dep - T.ep)}</td><td class="num">${fmt(B[ms[ms.length - 1]].end)}</td></tr></tbody></table>
