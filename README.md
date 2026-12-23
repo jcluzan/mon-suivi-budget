@@ -10,8 +10,8 @@ Chaque personne se connecte avec son compte Google et ne voit que son propre bud
 - **« avant : … »** en orange sous un montant : la valeur a changé par rapport au mois précédent.
 - **Épargne** : catégories *Épargne Casden*, *Épargne assurance vie*, *Épargne PEA*, *Épargne Revolut*. Les statistiques montrent la répartition par destination (« Où va l'épargne »). Déduites du reste à vivre, elles ne comptent pas comme des dépenses dans les statistiques.
 - **Retrait Casden** : entrée qui arrive sur le compte courant mais n'est pas un revenu (exclue des revenus dans les statistiques).
-- **Statistiques** : résultat de l'année (positif ou négatif) et évolution du compte ; vue de l'année ou d'un mois (tableau par catégorie, % des dépenses, moyenne de l'année, écart).
-- **Épargne Casden** : solde de départ modifiable, versements et retraits **pointés**, total cumulé mois par mois. L'assurance vie et le PEA ne passent pas par le Casden.
+- **Statistiques** : règle **50/30/20** (besoins / envies / épargne en % des revenus ; envies = Loisirs, Jeux d'argent, Cadeaux, Autre), montants et % des revenus mois par mois avec alerte de dépassement ; résultat de l'année (positif ou négatif) et évolution du compte ; vue de l'année ou d'un mois (tableau par catégorie, % des dépenses, moyenne de l'année, écart).
+- **Épargne Casden** : solde de départ modifiable, versements et retraits **pointés**, total cumulé mois par mois. **Sorties du Casden** (vers le PEA, le Crédit Mutuel…) saisies directement dans l'onglet : opération blanche, hors budget mensuel, déduite du solde Casden. Bilan « Où part l'argent du Casden » par année et par destination.
 - **Sauvegarder / Charger** : export et import d'un fichier `.json` de secours (mois, solde de départ du compte courant et du Casden).
 
 ## Architecture
@@ -20,7 +20,7 @@ Chaque personne se connecte avec son compte Google et ne voit que son propre bud
 Navigateur ──► GitHub Pages (index.html, style.css, app.js — code seul, aucune donnée)
      │
      ├──► Firebase Auth : connexion Google
-     └──► Firestore : users/{uid} = { courant: { start }, casden: { start, from } }
+     └──► Firestore : users/{uid} = { courant: { start }, casden: { start, from, outs: [{ id, date, dest, amt }] } }
                       users/{uid}/months/{AAAA-MM} = { lines: [...] }
                       règle : chacun ne lit et n'écrit que son dossier (firestore.rules)
 ```

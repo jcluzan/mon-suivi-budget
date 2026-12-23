@@ -28,6 +28,10 @@ const TEMPLATE = [
   ['in','Salaire','Revenus'],['in','SCPI','Revenus'],['in','Contribution facture Cécile','Revenus'],
   ['fix','FREE MOBILE','Télécom'],['fix','Fibre','Télécom'],['fix','Assurance crédit','Assurances'],['fix','Facture Gaz','Énergie'],['fix','Facture élec','Énergie'],['fix','Crédit immo','Logement'],['fix','Assurance maison','Assurances'],['fix','Cotisation bancaire','Banque'],['fix','Sim Bouygues','Télécom'],['fix','Sim Red','Télécom'],['fix','Cantine Anais','Enfants'],['fix','Cantine Florian','Enfants'],['fix','Virement SCPI',EP_CASDEN],['fix','Virement PEA',EP_PEA]
 ];
+// Règle 50/30/20 : catégories de dépenses rangées en « envies » (le reste = besoins)
+const ENVIES = ['Loisirs', "Jeux d'argent", 'Cadeaux', 'Autre'];
+// Destinations des sorties directes du Casden (opération blanche via le compte courant, hors budget)
+const DESTS = ['PEA', 'Crédit Mutuel (Livret A)', 'Autre'];
 const MOIS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 
 // ---------- Outils ----------
@@ -222,6 +226,25 @@ function renderMonth() {
 }
 
 // ---------- Affichage : statistiques ----------
+const pctOf = (v, r) => r ? Math.round(v / r * 100) : 0;
+// Règle 50/30/20, calculée sur les revenus (retraits Casden exclus)
+function ruleHTML(title, s) {
+  const env = ENVIES.reduce((a, c) => a + (s.cats[c] || 0), 0), bes = s.dep - env, r = s.rev;
+  const rows = [
+    ['Besoins', bes, 50, true, 'Logement, énergie, assurances, courses, carburant, santé, enfants…'],
+    ['Envies', env, 30, true, ENVIES.join(', ')],
+    ['Épargne', s.ep, 20, false, 'Casden, assurance vie, PEA, Revolut']
+  ];
+  const rest = r - bes - env - s.ep;
+  return `<div class="card"><h2>${title}</h2>
+  ${r ? rows.map(([n, v, t, isMax, hint]) => { const p = pctOf(v, r), ok = isMax ? p <= t : p >= t; return `
+    <div class="rrow"><div><b>${n}</b> <span class="mute">· cible ${isMax ? '≤' : '≥'} ${t} %</span><div class="hint">${esc(hint)}</div></div>
+    <div class="track rt"><div class="fill ${ok ? 'good' : 'bad'}" style="width:${Math.min(p, 100)}%"></div><i class="tick" style="left:${t}%"></i></div>
+    <div class="num"><b class="${ok ? 'pos' : 'neg'}">${p} %</b><div class="hint">${fmt(v)}</div></div></div>`; }).join('')
+  : '<p class="note">Aucun revenu saisi sur cette période.</p>'}
+  ${r ? `<p class="note">${rest >= 0 ? `Reste non affecté : ${pctOf(rest, r)} % des revenus (${fmt(rest)}).` : `<span class="neg">⚠ Dépenses + épargne dépassent tes revenus de ${pctOf(-rest, r)} % (${fmt(-rest)}).</span>${s.ret ? ` Tu as repris ${fmt(s.ret)} sur le Casden sur la période.` : ''}`} Le trait noir marque la cible.</p>` : ''}</div>`;
+}
+
 // Épargne ventilée par destination (Casden, assurance vie, PEA, Revolut…)
 function epargneHTML(title, epCats, total, n) {
   const rows = Object.entries(epCats).filter(([, v]) => v).sort((a, b) => b[1] - a[1]);
@@ -261,7 +284,7 @@ function renderStats() {
       .map(c => [c, s.cats[c] || 0, (T.cats[c] || 0) / n]).filter(([, v, a]) => v || a).sort((a, b) => b[1] - a[1] || b[2] - a[2]);
     const avgTot = T.dep / n;
     const ecart = (v, a) => { const d = v - a; return Math.abs(d) < 0.5 ? '<span class="mute">=</span>' : `<span class="${d > 0 ? 'neg' : 'pos'}">${d > 0 ? '+' : '−'}${fmt(Math.abs(d))}</span>`; };
-    $('#statBody').innerHTML = kpisHTML(name, s, 1, B[ui.period].report, B[ui.period].end) + `
+    $('#statBody').innerHTML = kpisHTML(name, s, 1, B[ui.period].report, B[ui.period].end) + ruleHTML(`Règle 50/30/20 en ${name}`, s) + `
     <div class="card scroll"><h2>Où part l'argent en ${name}</h2>
     <table class="mt"><thead><tr><th>Catégorie</th><th class="num">${mLabel(ui.period).split(' ')[0]}</th><th class="num">% des dépenses</th><th class="num">Moyenne ${ui.year}</th><th class="num">Écart</th></tr></thead><tbody>
     ${cats.map(([c, v, a]) => `<tr><td>${esc(c)}</td><td class="num">${fmt(v)}</td><td class="num">${s.dep ? Math.round(v / s.dep * 100) : 0} %</td><td class="num mute">${fmt(a)}</td><td class="num">${ecart(v, a)}</td></tr>`).join('') || '<tr><td colspan="5" class="mute">Aucune dépense ce mois-ci.</td></tr>'}
@@ -274,11 +297,17 @@ function renderStats() {
   const max = Math.max(1, ...rows.map(([, s]) => Math.max(s.rev, s.dep, s.ep)));
   const cats = Object.entries(T.cats).filter(([, v]) => v).sort((a, b) => b[1] - a[1]);
   const cmax = Math.max(1, ...cats.map(c => c[1]));
-  $('#statBody').innerHTML = kpisHTML(ui.year, T, n, B[ms[0]].report, B[ms[ms.length - 1]].end) + `
+  $('#statBody').innerHTML = kpisHTML(ui.year, T, n, B[ms[0]].report, B[ms[ms.length - 1]].end) + ruleHTML(`Règle 50/30/20 en ${ui.year}`, T) + `
   <div class="grid2">
    <div class="card"><h2>Où part l'argent</h2>${cats.map(([c, v]) => `<div class="srow"><span>${esc(c)}</span><div class="track"><div class="fill out" style="width:${v / cmax * 100}%"></div></div><span class="num">${fmt(v)}</span></div>`).join('') || '<p class="note">Aucune dépense saisie.</p>'}<p class="note">Hors épargne (Casden, assurance vie, PEA, Revolut).</p></div>
    <div class="card"><h2>Mois par mois</h2><div class="legend"><span><i style="background:var(--in)"></i>Revenus</span><span><i style="background:var(--out)"></i>Dépenses</span><span><i style="background:var(--ep)"></i>Épargne</span></div>
-   ${rows.map(([k, s]) => `<div class="mrow"><span>${MOIS[+k.slice(5) - 1].slice(0, 4)}.</span><div class="b"><div class="track"><div class="fill in" style="width:${s.rev / max * 100}%"></div></div><div class="track"><div class="fill out" style="width:${s.dep / max * 100}%"></div></div><div class="track"><div class="fill ep" style="width:${s.ep / max * 100}%"></div></div></div></div>`).join('')}</div></div>
+   ${rows.map(([k, s]) => {
+     const bar = (cls, v, pct) => `<div class="brow"><div class="track"><div class="fill ${cls}" style="width:${v / max * 100}%"></div></div><span class="num bl">${fmt(v)}${pct ? ` · <b>${pctOf(v, s.rev)} %</b>` : ''}</span></div>`;
+     const used = s.dep + s.ep, over = used - s.rev;
+     return `<div class="mrow"><span>${MOIS[+k.slice(5) - 1].slice(0, 4)}.</span><div class="b">${bar('in', s.rev, false)}${bar('out', s.dep, true)}${bar('ep', s.ep, true)}
+     ${s.rev ? (over > 0.004 ? `<p class="warn">⚠ Dépenses + épargne = ${pctOf(used, s.rev)} % des revenus (${fmt(-over)})${s.ret ? `<span class="okline"> · comblé avec ${fmt(s.ret)} repris du Casden</span>` : ''}</p>` : `<p class="okline">Dépenses + épargne = ${pctOf(used, s.rev)} % des revenus</p>`) : ''}</div></div>`;
+   }).join('')}
+   <p class="note">Les % sont calculés sur les revenus du mois (retraits Casden exclus).</p></div></div>
   ${epargneHTML(`Où va l'épargne en ${ui.year}`, T.epCats, T.ep, n)}
   <div class="card scroll"><h2>Détail</h2><table class="mt"><thead><tr><th>Mois</th><th class="num">Revenus</th><th class="num">Dépenses</th><th class="num">Épargne</th><th class="num">Retraits Casden</th><th class="num">Résultat</th><th class="num">Fin de mois</th></tr></thead><tbody>
   ${rows.map(([k, s]) => { const so = s.rev + s.ret - s.dep - s.ep; return `<tr><td>${mLabel(k)}</td><td class="num">${fmt(s.rev)}</td><td class="num">${fmt(s.dep)}</td><td class="num">${fmt(s.ep)}</td><td class="num">${s.ret ? fmt(s.ret) : '<span class="mute">—</span>'}</td><td class="num ${so < 0 ? 'neg' : 'pos'}">${sfmt(so)}</td><td class="num">${fmt(B[k].end)}</td></tr>`; }).join('')}
@@ -289,25 +318,37 @@ function renderStats() {
 // ---------- Affichage : épargne Casden ----------
 function renderCasden() {
   const C = S.casden || { start: 0, from: keys()[0] || prevKey(todayKey()) };
+  const outs = (C.outs || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const opts = [...new Set([...rangeKeys(), ...keys(), C.from])].sort().reverse();
   const ms = keys().filter(k => k >= C.from);
   let total = C.start || 0, wait = 0;
-  const rows = ms.map(k => {
+  // Sorties directes par mois (comptées à partir du mois de départ)
+  const outBy = {};
+  for (const o of outs) { const k = String(o.date).slice(0, 7); if (k >= C.from) outBy[k] = (outBy[k] || 0) + (o.amt || 0); }
+  const allK = [...new Set([...ms, ...Object.keys(outBy)])].filter(validKey).sort();
+  const rows = allK.map(k => {
     let vers = 0, ret = 0, pv = 0, pr = 0;
-    for (const l of S.months[k].lines) {
+    const dir = outBy[k] || 0;
+    for (const l of (S.months[k] ? S.months[k].lines : [])) {
       const casIn = l.type !== 'in' && l.cat === EP_CASDEN, casOut = isRet(l), a = l.amt || 0;
       if (!casIn && !casOut) continue;
       if (casIn) l.ok ? vers += a : pv += a; else l.ok ? ret += a : pr += a;
     }
-    total += vers - ret; wait += pv - pr;
+    total += vers - ret - dir; wait += pv - pr;
     const pend = [pv ? `+ ${fmt(pv)}` : '', pr ? `− ${fmt(pr)}` : ''].filter(Boolean).join(' / ');
-    return { k, vers, ret, pend, total };
+    return { k, vers, ret, dir, pend, total };
   });
+  // Bilan par année et par destination : sorties directes + retraits vers le compte courant
+  const byYear = {};
+  for (const o of outs) { const y = String(o.date).slice(0, 4), d = DESTS.includes(o.dest) ? o.dest : 'Autre'; if (String(o.date).slice(0, 7) < C.from) continue; (byYear[y] = byYear[y] || {})[d] = (byYear[y][d] || 0) + (o.amt || 0); }
+  for (const r of rows) if (r.ret) { const y = r.k.slice(0, 4); (byYear[y] = byYear[y] || {})['Compte courant'] = (byYear[y]['Compte courant'] || 0) + r.ret; }
+  const destCols = [...DESTS.slice(0, 2), 'Compte courant', 'Autre'];
+  const totOut = rows.reduce((a, r) => a + r.ret + r.dir, 0);
   $('#casdenBody').innerHTML = `
   <div class="kpis">
     <div class="kpi main"><div class="l">Solde actuel du Casden</div><div class="v">${fmt(total)}</div><div class="s">Versements et retraits pointés</div></div>
     <div class="kpi"><div class="l">Versé depuis le départ</div><div class="v" style="color:var(--ep)">${fmt(rows.reduce((a, r) => a + r.vers, 0))}</div><div class="s">Lignes « ${EP_CASDEN} » pointées</div></div>
-    <div class="kpi"><div class="l">Retiré depuis le départ</div><div class="v" style="color:var(--out)">${fmt(rows.reduce((a, r) => a + r.ret, 0))}</div><div class="s">Lignes « ${RET_CASDEN} » pointées</div></div>
+    <div class="kpi"><div class="l">Sorti depuis le départ</div><div class="v" style="color:var(--out)">${fmt(totOut)}</div><div class="s">PEA, Crédit Mutuel, compte courant…</div></div>
     <div class="kpi"><div class="l">Solde prévu</div><div class="v">${fmt(total + wait)}</div><div class="s">Une fois tout pointé</div></div>
   </div>
   <div class="card"><h2>Solde de départ</h2>
@@ -318,20 +359,52 @@ function renderCasden() {
     <p class="note">Indique ce qu'il y avait sur le Casden au début du mois choisi. Les versements et retraits sont comptés à partir de ce mois-là.</p>
   </div>
   <div class="card scroll"><h2>Mouvements</h2>
-    <table class="mt"><thead><tr><th>Mois</th><th class="num">Versements</th><th class="num">Retraits</th><th class="num">Total sur le compte</th></tr></thead><tbody>
-    <tr><td>Départ (début ${mLabel(C.from).toLowerCase()})</td><td></td><td></td><td class="num">${fmt(C.start)}</td></tr>
-    ${rows.map(r => `<tr><td>${mLabel(r.k)}${r.pend ? `<span class="pend">${r.pend} pas encore pointé</span>` : ''}</td><td class="num">${r.vers ? '+ ' + fmt(r.vers) : '<span class="mute">—</span>'}</td><td class="num">${r.ret ? '− ' + fmt(r.ret) : '<span class="mute">—</span>'}</td><td class="num"><b>${fmt(r.total)}</b></td></tr>`).join('')}
+    <table class="mt"><thead><tr><th>Mois</th><th class="num">Versements</th><th class="num">Retraits vers le compte courant</th><th class="num">Sorties directes</th><th class="num">Total sur le compte</th></tr></thead><tbody>
+    <tr><td>Départ (début ${mLabel(C.from).toLowerCase()})</td><td></td><td></td><td></td><td class="num">${fmt(C.start)}</td></tr>
+    ${rows.map(r => `<tr><td>${mLabel(r.k)}${r.pend ? `<span class="pend">${r.pend} pas encore pointé</span>` : ''}</td><td class="num">${r.vers ? '+ ' + fmt(r.vers) : '<span class="mute">—</span>'}</td><td class="num">${r.ret ? '− ' + fmt(r.ret) : '<span class="mute">—</span>'}</td><td class="num">${r.dir ? '− ' + fmt(r.dir) : '<span class="mute">—</span>'}</td><td class="num"><b>${fmt(r.total)}</b></td></tr>`).join('')}
     </tbody></table>
-    <p class="note">Versement : une sortie en catégorie « ${EP_CASDEN} ». Retrait : une entrée en catégorie « ${RET_CASDEN} ». L'assurance vie (« ${EP_AV} ») et le PEA (« ${EP_PEA} ») ne passent pas par le Casden.</p>
+    <p class="note">Versement : une sortie en catégorie « ${EP_CASDEN} ». Retrait vers le compte courant : une entrée en catégorie « ${RET_CASDEN} ». Sorties directes : saisies ci-dessous.</p>
+  </div>
+  <div class="card"><h2>Sorties du Casden <small>vers le PEA, le Crédit Mutuel…</small></h2>
+    <p class="note" style="margin:0 0 10px">L'argent transite par le compte courant puis repart : c'est une opération blanche, elle ne compte pas dans ton budget mensuel. Elle est seulement déduite du solde Casden.</p>
+    <div class="cform oform">
+      <label>Date<input type="date" id="oDate" value="${todayDate()}"></label>
+      <label>Destination<select id="oDest">${DESTS.map(d => `<option>${esc(d)}</option>`).join('')}</select></label>
+      <label>Montant<input type="text" inputmode="decimal" id="oAmt" placeholder="0,00"></label>
+      <button class="btn pri" id="oAdd">+ Ajouter la sortie</button>
+    </div>
+    <div class="scroll"><table class="mt"><thead><tr><th>Date</th><th>Destination</th><th class="num">Montant</th><th></th></tr></thead><tbody>
+    ${outs.slice().reverse().map(o => `<tr><td>${esc(String(o.date).split('-').reverse().join('/'))}</td><td>${esc(o.dest)}</td><td class="num">− ${fmt(o.amt)}</td><td class="x"><button class="del odel" data-oid="${esc(o.id)}" aria-label="Supprimer la sortie">×</button></td></tr>`).join('') || '<tr><td colspan="4" class="mute">Aucune sortie saisie.</td></tr>'}
+    </tbody></table></div>
+  </div>
+  <div class="card scroll"><h2>Où part l'argent du Casden</h2>
+    <table class="mt"><thead><tr><th>Année</th>${destCols.map(d => `<th class="num">${esc(d)}</th>`).join('')}<th class="num">Total sorti</th></tr></thead><tbody>
+    ${Object.keys(byYear).sort().reverse().map(y => `<tr><td>${y}</td>${destCols.map(d => `<td class="num">${byYear[y][d] ? fmt(byYear[y][d]) : '<span class="mute">—</span>'}</td>`).join('')}<td class="num"><b>${fmt(Object.values(byYear[y]).reduce((a, v) => a + v, 0))}</b></td></tr>`).join('') || `<tr><td colspan="${destCols.length + 2}" class="mute">Aucune sortie pour l'instant.</td></tr>`}
+    </tbody></table>
+    <p class="note">Compte courant : retraits pointés en catégorie « ${RET_CASDEN} » (pour renflouer le compte).</p>
   </div>`;
 }
 document.addEventListener('change', e => {
   if (e.target.id === 'cStart0') { S.courant = { start: parse(e.target.value) }; persistCourant(); render(); return; }
   if (e.target.id === 'cStart' || e.target.id === 'cFrom') {
-    S.casden = { start: parse($('#cStart').value), from: $('#cFrom').value };
+    S.casden = { ...(S.casden || {}), start: parse($('#cStart').value), from: $('#cFrom').value };
     persistCasden(); render();
   }
 });
+
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (t.id === 'oAdd') {
+    const amt = parse($('#oAmt').value), date = $('#oDate').value;
+    if (!amt || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { $('#oAmt').focus(); return; }
+    if (!S.casden) S.casden = { start: parse($('#cStart').value), from: $('#cFrom').value };
+    S.casden.outs = [...(S.casden.outs || []), { id: uid(), date, dest: $('#oDest').value, amt }];
+    persistCasden(); render(); return;
+  }
+  const d = t.closest('.odel');
+  if (d && S.casden) { S.casden.outs = (S.casden.outs || []).filter(o => o.id !== d.dataset.oid); persistCasden(); render(); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'oAmt') $('#oAdd').click(); });
 
 function render() {
   const ks = keys();
@@ -372,7 +445,7 @@ document.addEventListener('change', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('td input[type=text], #cStart, #cStart0')) e.target.blur(); });
 document.addEventListener('click', e => {
   const t = e.target;
-  if (t.closest('.del')) {
+  if (t.closest('.del') && !t.closest('.odel')) {
     const id = t.closest('tr').dataset.id;
     M().lines = M().lines.filter(l => l.id !== id);
     persist(ui.month); render(); return;
@@ -425,7 +498,8 @@ $('#impFile').onchange = async e => {
     months = Object.fromEntries(Object.entries(months).filter(([k, v]) => validKey(k) && v && Array.isArray(v.lines)));
     for (const v of Object.values(months)) migrateLines(v.lines);
     if (d.courant) courant = { start: parse(d.courant.start) };
-    if (d.casden && validKey(d.casden.from)) casden = { start: parse(d.casden.start), from: d.casden.from };
+    if (d.casden && validKey(d.casden.from)) casden = { start: parse(d.casden.start), from: d.casden.from,
+      outs: (Array.isArray(d.casden.outs) ? d.casden.outs : []).filter(o => o && /^\d{4}-\d{2}-\d{2}$/.test(o.date)).map(o => ({ id: String(o.id || uid()), date: o.date, dest: String(o.dest || 'Autre'), amt: parse(o.amt) })) };
   } catch (err) {
     modal(`<h3>Fichier non reconnu</h3><p>Ce fichier n'est pas une sauvegarde de Mon Suivi Budget.</p><div class="act"><button class="btn pri" data-close>OK</button></div>`);
     return;
