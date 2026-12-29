@@ -237,10 +237,13 @@ function ruleHTML(title, s) {
   ];
   const rest = r - bes - env - s.ep;
   return `<div class="card"><h2>${title}</h2>
-  ${r ? rows.map(([n, v, t, isMax, hint]) => { const p = pctOf(v, r), ok = isMax ? p <= t : p >= t; return `
+  ${r ? rows.map(([n, v, t, isMax, hint]) => { const p = pctOf(v, r), goal = r * t / 100, gap = goal - v, ok = isMax ? gap >= -0.004 : gap <= 0.004;
+    // Écart à la cible en euros : marge restante / dépassement (besoins, envies) ; manque / au-dessus (épargne)
+    const gapTxt = Math.abs(gap) < 0.005 ? (isMax ? 'Limite atteinte' : 'Objectif atteint') : isMax ? (ok ? `Encore ${fmt(gap)} possible` : `Dépassé de ${fmt(-gap)}`) : (ok ? `${fmt(-gap)} au-dessus de l'objectif` : `Manque ${fmt(gap)}`);
+    return `
     <div class="rrow"><div><b>${n}</b> <span class="mute">· cible ${isMax ? '≤' : '≥'} ${t} %</span><div class="hint">${esc(hint)}</div></div>
     <div class="track rt"><div class="fill ${ok ? 'good' : 'bad'}" style="width:${Math.min(p, 100)}%"></div><i class="tick" style="left:${t}%"></i></div>
-    <div class="num"><b class="${ok ? 'pos' : 'neg'}">${p} %</b><div class="hint">${fmt(v)}</div></div></div>`; }).join('')
+    <div class="num"><b class="${ok ? 'pos' : 'neg'}">${p} %</b><div class="hint">${fmt(v)} sur ${fmt(goal)}</div><div class="gap ${ok ? 'pos' : 'neg'}">${gapTxt}</div></div></div>`; }).join('')
   : '<p class="note">Aucun revenu saisi sur cette période.</p>'}
   ${r ? `<p class="note">${rest >= 0 ? `Reste non affecté : ${pctOf(rest, r)} % des revenus (${fmt(rest)}).` : `<span class="neg">⚠ Dépenses + épargne dépassent tes revenus de ${pctOf(-rest, r)} % (${fmt(-rest)}).</span>${s.ret ? ` Tu as repris ${fmt(s.ret)} sur le Casden sur la période.` : ''}`} Le trait noir marque la cible.</p>` : ''}</div>`;
 }
