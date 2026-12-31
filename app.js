@@ -22,14 +22,14 @@ catch (e) { db = initializeFirestore(app, {}); }
 
 // ---------- Paramètres ----------
 const EP_CASDEN = 'Épargne Casden', EP_AV = 'Épargne assurance vie', EP_PEA = 'Épargne PEA', EP_REV = 'Épargne Revolut', RET_CASDEN = 'Retrait Casden';
-const CATS = ['Revenus', RET_CASDEN, 'Logement','Énergie','Télécom','Assurances','Banque','Enfants', EP_CASDEN, EP_AV, EP_PEA, EP_REV, 'Courses','Carburant','Santé','Transport','Loisirs',"Jeux d'argent",'Maison','Cadeaux','Imprévus','Autre'];
+const CATS = ['Revenus', RET_CASDEN, 'Logement','Énergie','Télécom','Assurances','Banque','Enfants', EP_CASDEN, EP_AV, EP_PEA, EP_REV, 'Courses','Carburant','Santé','Transport','Restaurant','Loisirs',"Jeux d'argent",'Maison','Cadeaux','Imprévus','Autre'];
 // Lignes proposées au tout premier mois (modifiables ensuite)
 const TEMPLATE = [
   ['in','Salaire','Revenus'],['in','SCPI','Revenus'],['in','Contribution facture Cécile','Revenus'],
   ['fix','FREE MOBILE','Télécom'],['fix','Fibre','Télécom'],['fix','Assurance crédit','Assurances'],['fix','Facture Gaz','Énergie'],['fix','Facture élec','Énergie'],['fix','Crédit immo','Logement'],['fix','Assurance maison','Assurances'],['fix','Cotisation bancaire','Banque'],['fix','Sim Bouygues','Télécom'],['fix','Sim Red','Télécom'],['fix','Cantine Anais','Enfants'],['fix','Cantine Florian','Enfants'],['fix','Virement SCPI',EP_CASDEN],['fix','Virement PEA',EP_PEA]
 ];
 // Règle 50/30/20 : catégories de dépenses rangées en « envies » (le reste = besoins)
-const ENVIES = ['Loisirs', "Jeux d'argent", 'Cadeaux', 'Autre'];
+const ENVIES = ['Restaurant', 'Loisirs', "Jeux d'argent", 'Cadeaux', 'Autre'];
 // Destinations des sorties directes du Casden (opération blanche via le compte courant, hors budget)
 const DESTS = ['PEA', 'Crédit Mutuel (Livret A)', 'Autre'];
 const MOIS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
