@@ -37,6 +37,7 @@ L'ancienne catégorie « Épargne » est convertie automatiquement au chargement
 
 ## Exploitation
 
+- **Adresse** : https://budget.cluzan.com (depuis le 31/12/2026). GitHub Pages, fichier `CNAME` à ne pas supprimer ; chez Copilhost : `CNAME budget → jcluzan.github.io.` (TTL 10800). L'ancienne adresse jcluzan.github.io/mon-suivi-budget y renvoie.
 - **Projet Firebase** : `mon-suivi-budget-4a05c` (Authentication Google + Firestore, région `europe-west9`).
 - **Ajouter un utilisateur** : rien à faire, il ouvre le lien et se connecte avec Google.
 - **Nouveau domaine** (ex. nom de domaine perso) : l'ajouter dans Firebase › Authentication › Paramètres › Domaines autorisés.
